@@ -1,0 +1,132 @@
+# Publish repo/*.rpm as a DNF/yum tree on GitHub Pages.
+#
+# One-time setup (Actions GITHUB_TOKEN often cannot create the Pages site):
+#   Settings → Pages → Source: GitHub Actions
+#   or: gh api -X POST repos/OWNER/REPO/pages -f build_type=workflow \
+#         -f source[branch]=main -f source[path]=/
+# Allow the github-pages environment for the default branch if the first
+# deploy waits on approval.
+#
+# Optional GPG: set secret GPG_PRIVATE_KEY (armored private key).
+# When RPMs exist and the secret is set, CI signs packages before
+# createrepo_c and publishes RPM-GPG-KEY on the site root.
+name: publish-rpm-repo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "repo/**"
+      - "scripts/**"
+      - "packaging/**"
+      - "example/**"
+      - ".github/workflows/publish-rpm-repo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  # Never cancel mid-deploy; a second push should queue.
+  group: pages-rpm-repo
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install createrepo_c
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y createrepo-c curl
+
+      - name: Stage site tree
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          set -euo pipefail
+          rm -rf site dist
+          mkdir -p site/repo
+          chmod +x scripts/*.sh
+          # Copy any RPMs under repo/ (add a build step above for real packages).
+          if compgen -G 'repo/*.rpm' > /dev/null; then
+            cp -a repo/*.rpm site/repo/
+          else
+            echo "No RPMs under repo/ yet; publishing empty metadata as a smoke test."
+          fi
+
+          # Sign when packages and secret are present. Fedora has a reliable
+          # rpmsign stack; Ubuntu runners often do not.
+          if compgen -G 'site/repo/*.rpm' > /dev/null && [[ -n "${GPG_PRIVATE_KEY:-}" ]]; then
+            echo "Signing RPMs with GPG_PRIVATE_KEY"
+            docker run --rm \
+              -e GPG_PRIVATE_KEY \
+              -e GPG_KEY_ID \
+              -v "$PWD:/work" -w /work \
+              fedora:41 \
+              bash -c 'dnf -y -q install rpm-sign gnupg2 >/dev/null && ./scripts/sign-rpms.sh site/repo'
+            install -m 0644 dist/RPM-GPG-KEY site/RPM-GPG-KEY
+            install -m 0644 dist/RPM-GPG-KEY site/repo/RPM-GPG-KEY
+          elif [[ -s packaging/gpg/public.asc ]]; then
+            # Publish the committed public key even for empty/unsigned runs
+            # so clients can fetch gpgkey= before the first signed package.
+            install -m 0644 packaging/gpg/public.asc site/RPM-GPG-KEY
+            install -m 0644 packaging/gpg/public.asc site/repo/RPM-GPG-KEY
+          fi
+
+          createrepo_c site/repo
+          find site/repo -maxdepth 1 -type f -name '*.rpm' -printf '%f\n' | sort \
+            > site/repo/manifest.txt || : > site/repo/manifest.txt
+          export PAGES_OWNER="${{ github.repository_owner }}"
+          export PAGES_REPO="${{ github.event.repository.name }}"
+          ./scripts/generate-repo-index.sh site
+          test -f site/.nojekyll
+          test -f site/repo/repodata/repomd.xml
+          ls -la site site/repo site/repo/repodata
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        # enablement needs admin; site must already use Source: GitHub Actions
+        # (see workflow header). Do not set enablement: true here.
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Wait for repomd.xml
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+          url="https://${OWNER}.github.io/${REPO}/repo/repodata/repomd.xml"
+          echo "Polling $url"
+          for i in $(seq 1 24); do
+            code="$(curl -sS -o /tmp/repomd.xml -w '%{http_code}' --location "$url" || true)"
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ] && grep -q repomd /tmp/repomd.xml; then
+              echo "repomd.xml is live"
+              head -5 /tmp/repomd.xml
+              if curl -fsSL "https://${OWNER}.github.io/${REPO}/RPM-GPG-KEY" -o /tmp/RPM-GPG-KEY 2>/dev/null; then
+                grep -q 'BEGIN PGP PUBLIC KEY BLOCK' /tmp/RPM-GPG-KEY \
+                  && echo "RPM-GPG-KEY is live" || true
+              fi
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for Pages to serve repomd.xml" >&2
+          exit 1
