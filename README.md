@@ -31,3 +31,9 @@ wget -O RPM-GPG-KEY https://rpm.actinium.top/RPM-GPG-KEY
 gpg --show-keys --with-fingerprint RPM-GPG-KEY
 sudo rpm --import RPM-GPG-KEY
 ```
+
+## Customize the site appearance
+
+Edit [assets/site.css](assets/site.css) to change the homepage and package
+listing styles. Push the change to `main`; the Pages workflow deploys the
+updated stylesheet with the site.

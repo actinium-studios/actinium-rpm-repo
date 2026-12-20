@@ -12,13 +12,12 @@ SITE_DIR="${1:?usage: $0 SITE_DIR}"
 REPO_DIR="$SITE_DIR/repo"
 test -d "$REPO_DIR"
 
-OWNER="${PAGES_OWNER:-USER}"
-REPO_NAME="${PAGES_REPO:-REPO}"
-repo_url="https://${OWNER}.github.io/${REPO_NAME}/repo/"
+repo_url="https://rpm.actinium.top/repo/"
 generated_at="$(date -u +'%Y-%m-%d %H:%M UTC')"
 
 : > "$SITE_DIR/.nojekyll"
 [[ -f "$REPO_DIR/manifest.txt" ]] || : > "$REPO_DIR/manifest.txt"
+install -m 0644 "$(dirname "${BASH_SOURCE[0]}")/../assets/site.css" "$SITE_DIR/site.css"
 
 write_repo_index() {
   {
@@ -28,32 +27,32 @@ write_repo_index() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${REPO_NAME} DNF repo</title>
-<style>
-  body { font-family: system-ui, sans-serif; line-height: 1.45; max-width: 52rem;
-         margin: 1.5rem auto; padding: 0 1rem; }
-  code { font-family: ui-monospace, monospace; font-size: 0.92em; }
-  table { border-collapse: collapse; width: 100%; margin: 0.75rem 0 1.25rem; }
-  th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid #8884; }
-  td.size { text-align: right; font-variant-numeric: tabular-nums; }
-  .muted { opacity: 0.8; font-size: 0.92rem; }
-</style>
+<title>Actinium RPM Repository</title>
+<link rel="stylesheet" href="../site.css">
 </head>
 <body>
-<h1>DNF repository</h1>
-<p class="muted">Generated ${generated_at}. Base URL: <code>${repo_url}</code></p>
+<div class="page-shell">
+<header class="hero">
+  <span class="eyebrow">DNF / YUM repository</span>
+  <h1>Actinium RPM</h1>
+  <p>Packages for Fedora, RHEL, Rocky Linux, and AlmaLinux.</p>
+  <p class="hero-meta">Generated ${generated_at}. Base URL: <code>${repo_url}</code></p>
+</header>
+<main class="content">
+<section class="card">
+<h2>Repository links</h2>
 <p>
-This tree is a normal yum/DNF repository hosted on GitHub Pages.
-Browsers do not get automatic directory listings here, so this page is the human index.
-Point a <code>.repo</code> file at the base URL above.
+Use the base URL above in your DNF repository configuration.
 </p>
-<h2>Quick links</h2>
-<ul>
+<ul class="quick-links">
   <li><a href="manifest.txt"><code>manifest.txt</code></a></li>
   <li><a href="repodata/repomd.xml"><code>repodata/repomd.xml</code></a></li>
   <li><a href="../">Site root</a></li>
 </ul>
+</section>
+<section class="card">
 <h2>Packages</h2>
+<div class="table-scroll">
 <table>
 <thead><tr><th>File</th><th class="size">Size</th></tr></thead>
 <tbody>
@@ -73,6 +72,11 @@ HTML
     cat <<'HTML'
 </tbody>
 </table>
+</div>
+</section>
+</main>
+<footer>Actinium RPM &middot; Served securely over HTTPS</footer>
+</div>
 </body>
 </html>
 HTML
@@ -86,16 +90,30 @@ write_root_index() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${REPO_NAME}</title>
+<title>Actinium RPM</title>
+<link rel="stylesheet" href="site.css">
 </head>
-<body style="font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.45">
-<h1>${REPO_NAME}</h1>
-<p>Static DNF/yum repository on GitHub Pages.</p>
+<body>
+<div class="page-shell">
+<header class="hero">
+  <span class="eyebrow">DNF / YUM repository</span>
+  <h1>Actinium RPM</h1>
+  <p>Browse and install RPM packages for Fedora, RHEL, Rocky Linux, and AlmaLinux.</p>
+  <a class="button" href="repo/">Browse packages</a>
+</header>
+<main class="content">
+<section class="card">
+<h2>Repository information</h2>
+<p>Configure DNF with <code>https://rpm.actinium.top/repo/</code>.</p>
 <ul>
   <li><a href="repo/">Package repository (<code>repo/</code>)</a></li>
   <li><a href="repo/repodata/repomd.xml"><code>repodata/repomd.xml</code></a></li>
   <li><a href="RPM-GPG-KEY"><code>RPM-GPG-KEY</code></a> (when signed)</li>
 </ul>
+</section>
+</main>
+<footer>Actinium RPM &middot; Served securely over HTTPS</footer>
+</div>
 </body>
 </html>
 HTML

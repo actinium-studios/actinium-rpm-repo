@@ -18,6 +18,7 @@ on:
     paths:
       - "repo/**"
       - "scripts/**"
+      - "assets/**"
       - "packaging/**"
       - "example/**"
       - ".github/workflows/publish-rpm-repo.yml"
@@ -98,8 +99,6 @@ jobs:
           createrepo_c site/repo
           find site/repo -maxdepth 1 -type f -name '*.rpm' -printf '%f\n' | sort \
             > site/repo/manifest.txt || : > site/repo/manifest.txt
-          export PAGES_OWNER="${{ github.repository_owner }}"
-          export PAGES_REPO="${{ github.event.repository.name }}"
           ./scripts/generate-repo-index.sh site
           test -f site/.nojekyll
           test -f site/repo/repodata/repomd.xml
