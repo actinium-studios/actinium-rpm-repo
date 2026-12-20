@@ -42,6 +42,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Build repository release RPM
+        run: |
+          set -euo pipefail
+          mkdir -p build-rpm/SOURCES build-rpm/SPECS
+          cp example/actinium-rpm.repo build-rpm/SOURCES/
+          cp LICENSE build-rpm/SOURCES/
+          cp packaging/actinium-rpm-release.spec build-rpm/SPECS/
+          docker run --rm \
+            -v "$PWD/build-rpm:/root/rpmbuild" \
+            fedora:41 \
+            bash -c 'dnf -y -q install rpm-build >/dev/null && rpmbuild -bb /root/rpmbuild/SPECS/actinium-rpm-release.spec'
+          cp build-rpm/RPMS/noarch/*.rpm repo/
+
       - name: Install createrepo_c
         run: |
           sudo apt-get update -qq

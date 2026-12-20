@@ -1,0 +1,7 @@
+[actinium-rpm]
+name=Actinium RPM
+baseurl=https://rpm.actinium.top/repo/
+enabled=1
+gpgcheck=1
+# Public key published next to the repo (see packaging/gpg/ and CI).
+gpgkey=https://rpm.actinium.top/RPM-GPG-KEY
